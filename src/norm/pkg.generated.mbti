@@ -1,0 +1,36 @@
+// Generated file, DON'T EDIT IT
+package "zelio6523_sketch/moonshield/src/norm"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "zelio6523_sketch/moonshield/src/types",
+}
+
+// Values
+pub const DEFAULT_MAX_JSON_DEPTH : Int32 = 64
+
+pub fn find_first_hit(NormalizedText, String) -> (Int32, Int32)?
+
+pub fn normalize_text(String, Int32, String) -> NormalizedText
+
+pub fn parse_json_checked(String, Int32, Int32) -> Result[@json.Json, @types.ShieldError]
+
+pub fn precheck_json_raw(String, Int32, Int32) -> Result[Unit, @types.ShieldError]
+
+pub fn slice_orig_by_cp(String, Int32, Int32) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct NormalizedText {
+  text : String
+  norm_to_orig : Array[Int32]
+  orig_cp_len : Int32
+  truncated : Bool
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,26 @@
+MoonShield - Third-Party References & Acknowledgements
+
+MoonShield is an original MIT-licensed implementation written in MoonBit.
+During architecture design and problem scoping, we reviewed and acknowledge
+the following prior open-source projects and discussions:
+
+1. bobzhang/html_parser (@selector)
+   https://mooncakes.io/docs/bobzhang/html_parser
+   Referenced for CSS-style selector patterns in MoonBit and prior discussion
+   on selector backtracking mitigation (GitHub issue #135).
+
+2. Milky2018/css & mizchi/crater
+   https://mooncakes.io/docs/Milky2018/css
+   https://mooncakes.io/docs/mizchi/crater
+   Referenced to clarify scope separation between full CSS layout engines
+   and MoonShield's cross-tree JSON UI selector and local decision pipeline.
+
+3. helios-house/aho-corasick & moonbitstack/moonstl
+   https://mooncakes.io/docs/helios-house/aho-corasick
+   https://mooncakes.io/docs/moonbitstack/moonstl
+   Acknowledged as existing MoonBit string-matching and sketch primitives.
+
+4. GKD (Open-source UI node rule paradigm)
+   Referenced conceptually for the general idea of user-defined UI node tree
+   attribute filtering. MoonShield does NOT bundle any hardcoded rules
+   targeting specific commercial applications or services.

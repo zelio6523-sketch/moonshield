@@ -1,0 +1,90 @@
+// Generated file, DON'T EDIT IT
+package "zelio6523_sketch/moonshield/src/types"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn error_response_to_json(ShieldError) -> String
+
+pub fn error_to_json(ShieldError) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorCode {
+  LimitInputBytes
+  JsonParse
+  SchemaVersion
+  SchemaField
+  DuplicateRuleId
+  DuplicateNodeId
+  DuplicateItemId
+  DuplicateAttr
+  InvalidTree
+  InvalidNodeRef
+  SelectorSyntax
+  LimitNodes
+  LimitDepth
+  LimitItems
+  LimitRules
+  LimitPatterns
+  StepBudget
+  ResultSize
+}
+pub fn ErrorCode::code(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Limits {
+  max_input_bytes : Int32
+  max_nodes : Int32
+  max_depth : Int32
+  max_items : Int32
+  max_rules : Int32
+  max_patterns_per_rule : Int32
+  max_total_patterns : Int32
+  max_steps : Int32
+  max_text_codepoints : Int32
+  max_output_bytes : Int32
+}
+pub fn Limits::new() -> Self
+pub impl Default for Limits
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SelectorRule {
+  rule_id : String
+  selector : String
+  target_ancestor_type : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShieldError {
+  code : ErrorCode
+  message : String
+  path : String
+  line : Int32?
+  col : Int32?
+}
+pub fn ShieldError::at(ErrorCode, String, String, Int32, Int32) -> Self
+pub fn ShieldError::new(ErrorCode, String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UiNode {
+  id : Int32
+  parent_id : Int32
+  node_type : String
+  attrs : Array[(String, String)]
+  text : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UiTree {
+  nodes : Array[UiNode]
+}
+
+// Type aliases
+pub type AttrPair = (String, String)
+
+// Traits
