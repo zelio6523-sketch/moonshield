@@ -1,0 +1,106 @@
+// Generated file, DON'T EDIT IT
+package "zelio6523_sketch/moonshield/src/selector"
+
+import {
+  "moonbitlang/core/debug",
+  "zelio6523_sketch/moonshield/src/types",
+}
+
+// Values
+pub const MAX_SEGMENT_PREDS : Int32 = 16
+
+pub const MAX_SELECTOR_SEGMENTS : Int32 = 16
+
+pub fn is_in_subtree(IndexedTree, Int32, Int32) -> Bool
+
+pub fn match_selector(IndexedTree, CompiledSelector, String?, Int32) -> Result[MatchResult, @types.ShieldError]
+
+pub fn parse_selector(String, String) -> Result[CompiledSelector, @types.ShieldError]
+
+pub fn parse_strict_int32(String) -> Int32?
+
+pub fn validate_and_index_tree(@types.UiTree, @types.Limits) -> Result[IndexedTree, @types.ShieldError]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AttrPred {
+  name : String
+  pred : PredValue
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Combinator {
+  Child
+  Descendant
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CompiledSelector {
+  segments : Array[Segment]
+  combinators : Array[Combinator]
+}
+
+#derive(@debug.Debug)
+pub struct IndexedTree {
+  nodes : Array[@types.UiNode]
+  id_to_idx : Map[Int32, Int32]
+  parent_idx : Array[Int32]
+  children : Array[Array[Int32]]
+  depth : Array[Int32]
+  tin : Array[Int32]
+  tout : Array[Int32]
+  all_indices_sorted : Array[Int32]
+  nodes_by_type : Map[String, Array[Int32]]
+}
+pub fn IndexedTree::children_ids_of(Self, Int32) -> Array[Int32]?
+pub fn IndexedTree::contains_node(Self, Int32) -> Bool
+pub fn IndexedTree::depth_of(Self, Int32) -> Int32?
+pub fn IndexedTree::get_node(Self, Int32) -> @types.UiNode?
+pub fn IndexedTree::is_in_subtree(Self, Int32, Int32) -> Bool
+pub fn IndexedTree::node_count(Self) -> Int32
+pub fn IndexedTree::parent_id_of(Self, Int32) -> Int32?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IntOp {
+  Eq
+  Ne
+  Ge
+  Le
+  Gt
+  Lt
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MatchResult {
+  matched_node_ids : Array[Int32]
+  target_node_ids : Array[Int32]
+  steps_used : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PredValue {
+  StrEq(String)
+  StrStartsWith(String)
+  StrEndsWith(String)
+  StrContains(String)
+  BoolEq(Bool)
+  IntCmp(IntOp, Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Segment {
+  type_matcher : TypeMatcher
+  preds : Array[AttrPred]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypeMatcher {
+  Any
+  TypeName(String)
+}
+
+// Type aliases
+
+// Traits

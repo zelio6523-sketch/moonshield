@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/debug",
+  "zelio6523_sketch/moonshield/src/types",
+}
+
+import {
+  "moonbitlang/core/test",
+  "zelio6523_sketch/moonshield/src/types",
+} for "test"
