@@ -1,0 +1,9 @@
+import {
+  "zelio6523_sketch/moonshield",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "iife" } },
+)

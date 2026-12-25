@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonShield 浏览器原生 DOM 基线</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f5fa;
+      --panel: #fff;
+      --ink: #172033;
+      --muted: #5c6880;
+      --line: #d9e0ec;
+      --accent: #234b91;
+      --notice: #fff8e5;
+      --notice-line: #efd9a4;
+      --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.55; }
+    .page { width: min(1100px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 36px; }
+    h1 { margin: 0 0 6px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -0.02em; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); }
+    .notice { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--notice-line); border-radius: 12px; background: var(--notice); color: #68470b; }
+    .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 10px 28px rgba(31, 49, 84, 0.05); padding: 16px; margin-bottom: 16px; }
+    .panel h2 { margin: 0 0 8px; font-size: 16px; }
+    .panel p { margin: 6px 0; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    button { border: 1px solid var(--line); border-radius: 9px; background: #fff; padding: 9px 14px; cursor: pointer; color: var(--ink); }
+    button:hover { border-color: #9eafd3; background: #f8faff; }
+    button.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .status { color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: var(--muted); font-size: 12px; font-weight: 700; }
+    code { font-family: var(--mono); font-size: 0.94em; }
+    .empty { color: var(--muted); }
+    .dom-host { position: fixed; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; }
+    .footer { margin-top: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>浏览器原生 DOM 基线</h1>
+    <p class="subtitle">document.querySelectorAll · 独立于 Node JSON-tree 基准</p>
+
+    <div class="notice">
+      本页只测浏览器原生 DOM/CSS 的 <code>document.querySelectorAll</code>。它不是 MoonShield <code>evaluate</code> 的数字，也不能与
+      <code>benchmarks/RESULTS.md</code> 中的 JSON-tree 结果直接相减或排名。两种口径分别记录。
+    </div>
+
+    <section class="panel">
+      <h2>等价条件与占比</h2>
+      <p>逻辑树与 Node 基准同构：根为 <code>feedlist</code>，卡片为 <code>card</code>，每张卡片有 1 个 <code>badge</code> 与 9 个其他子节点。</p>
+      <p>规则构成：2 段规则 50% + 3 段规则 50%。2 段内部直系/后代各 50%；3 段内部首段通配/FeedList 各 50%。</p>
+      <p>3 段的数值谓词 <code>rank&gt;=10</code> 在生成树中只会遇到 <code>rank</code> 为 <code>0</code> 或 <code>10</code> 的情况，因此本页用 CSS 等价选择器 <code>[rank=&quot;10&quot;]</code>；这不是通用数值谓词的替代。</p>
+      <p>本页不计 JSON 解析、规则校验、选择器编译，也不运行 MoonShield 引擎。</p>
+    </section>
+
+    <div class="actions">
+      <button id="run2k" class="primary" type="button">运行 2,000 节点 × 10 / 100 规则</button>
+      <button id="run10k" type="button">运行 10,000 节点 × 10 / 100 规则</button>
+      <span id="status" class="status" role="status" aria-live="polite">尚未运行</span>
+    </div>
+
+    <section class="panel">
+      <h2>测量结果</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>节点</th>
+            <th>规则数</th>
+            <th>形态构成</th>
+            <th>预热 / 计轮</th>
+            <th>中位数 ms</th>
+            <th>P95 ms</th>
+            <th>命中节点累计</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+          <tr><td colspan="7" class="empty">点击上方按钮运行。</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer class="footer">浏览器原生 DOM/CSS 口径 · 结果来自当前页面实跑</footer>
+  </div>
+
+  <div id="domHost" class="dom-host" aria-hidden="true"></div>
+  <script>
+    (function () {
+      "use strict";
+
+      const domHost = document.getElementById("domHost");
+      const status = document.getElementById("status");
+      const resultsBody = document.getElementById("resultsBody");
+      const run2k = document.getElementById("run2k");
+      const run10k = document.getElementById("run10k");
+      const WARMUP = 2;
+      const ROUNDS = 10;
+      const OTHER_TYPES = ["Title", "Caption", "Avatar", "Meta", "Text", "Action", "Icon", "Divider", "Spacer"];
+      const FILLER_TYPES = ["Text", "Icon", "Divider"];
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function makeRng(seed) {
+        let state = seed >>> 0;
+        return function next() {
+          state = (state + 0x6d2b79f5) >>> 0;
+          let value = state;
+          value = Math.imul(value ^ (value >>> 15), value | 1);
+          value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+          return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function pick(rng, values) {
+        return values[Math.floor(rng() * values.length)];
+      }
+
+      function createTree(targetNodes, seed) {
+        const rng = makeRng(seed);
+        const root = document.createElement("feedlist");
+        root.setAttribute("class", "feed");
+        let count = 1;
+        while (count + 11 <= targetNodes) {
+          const card = document.createElement("card");
+          card.setAttribute("data-ad", rng() < 1 / 3 ? "true" : "false");
+          card.setAttribute("rank", rng() < 1 / 2 ? "10" : "0");
+          card.setAttribute("class", "card");
+          const badge = document.createElement("badge");
+          badge.setAttribute("role", rng() < 1 / 2 ? "promo" : "info");
+          card.appendChild(badge);
+          count += 2;
+          for (let i = 0; i < 9; i += 1) {
+            const child = document.createElement("span");
+            child.setAttribute("data-kind", pick(rng, OTHER_TYPES));
+            card.appendChild(child);
+            count += 1;
+          }
+          root.appendChild(card);
+        }
+        while (count < targetNodes) {
+          const filler = document.createElement("span");
+          filler.setAttribute("data-kind", pick(rng, FILLER_TYPES));
+          root.appendChild(filler);
+          count += 1;
+        }
+        return root;
+      }
+
+      function buildCssRules(count) {
+        const selectors = [];
+        for (let i = 0; i < count; i += 1) {
+          const pairIndex = Math.floor(i / 2);
+          if (i % 2 === 0) {
+            selectors.push(
+              pairIndex % 2 === 0
+                ? 'card[data-ad="true"] > badge[role="promo"]'
+                : 'card[data-ad="true"] badge[role="promo"]',
+            );
+          } else {
+            selectors.push(
+              pairIndex % 2 === 0
+                ? '* card[rank="10"] > badge[role="promo"]'
+                : 'feedlist card[rank="10"] > badge[role="promo"]',
+            );
+          }
+        }
+        return selectors;
+      }
+
+      function median(values) {
+        const sorted = values.slice().sort((a, b) => a - b);
+        const middle = Math.floor(sorted.length / 2);
+        if (sorted.length % 2 === 1) return sorted[middle];
+        return (sorted[middle - 1] + sorted[middle]) / 2;
+      }
+
+      function percentile(values, q) {
+        const sorted = values.slice().sort((a, b) => a - b);
+        if (sorted.length === 1) return sorted[0];
+        const position = (sorted.length - 1) * q;
+        const lower = Math.floor(position);
+        const upper = Math.ceil(position);
+        if (lower === upper) return sorted[lower];
+        return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+      }
+
+      function fixed(value) {
+        return value.toFixed(3);
+      }
+
+      function clearResults() {
+        while (resultsBody.firstChild) resultsBody.removeChild(resultsBody.firstChild);
+      }
+
+      function addRow(targetNodes, ruleCount, summary, matches) {
+        const tr = document.createElement("tr");
+        tr.appendChild(el("td", null, String(targetNodes)));
+        tr.appendChild(el("td", null, String(ruleCount)));
+        tr.appendChild(el("td", null, "2段50% + 3段50%"));
+        tr.appendChild(el("td", null, WARMUP + " / " + ROUNDS));
+        tr.appendChild(el("td", null, fixed(summary.median)));
+        tr.appendChild(el("td", null, fixed(summary.p95)));
+        tr.appendChild(el("td", null, String(matches)));
+        resultsBody.appendChild(tr);
+      }
+
+      function measureRules(container, selectors) {
+        const runOnce = () => {
+          let matches = 0;
+          for (const selector of selectors) {
+            matches += container.querySelectorAll(selector).length;
+          }
+          return matches;
+        };
+        for (let i = 0; i < WARMUP; i += 1) runOnce();
+        const times = [];
+        let matches = 0;
+        for (let i = 0; i < ROUNDS; i += 1) {
+          const started = performance.now();
+          matches = runOnce();
+          times.push(performance.now() - started);
+        }
+        return { summary: { median: median(times), p95: percentile(times, 0.95) }, matches: matches };
+      }
+
+      async function runSize(targetNodes) {
+        run2k.disabled = true;
+        run10k.disabled = true;
+        clearResults();
+        status.textContent = "生成 " + targetNodes.toLocaleString() + " 个 DOM 节点…";
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const seed = (0x5eed2026 ^ targetNodes) >>> 0;
+        const tree = createTree(targetNodes, seed);
+        domHost.replaceChildren(tree);
+        let actualNodes = 1;
+        let child = tree.firstElementChild;
+        while (child) {
+          actualNodes += 1;
+          actualNodes += child.children.length;
+          child = child.nextElementSibling;
+        }
+        for (const ruleCount of [10, 100]) {
+          status.textContent = "查询并计时 " + targetNodes.toLocaleString() + " 节点 / " + ruleCount + " 规则…";
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          const measured = measureRules(tree, buildCssRules(ruleCount));
+          addRow(targetNodes, ruleCount, measured.summary, measured.matches);
+        }
+        status.textContent = "完成：" + actualNodes.toLocaleString() + " 个 DOM 节点，种子 " + seed;
+        run2k.disabled = false;
+        run10k.disabled = false;
+      }
+
+      run2k.addEventListener("click", function () { runSize(2000); });
+      run10k.addEventListener("click", function () { runSize(10000); });
+    })();
+  </script>
+</body>
+</html>

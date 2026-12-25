@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonShield 本地规则调试台</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f5fa;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #5c6880;
+      --line: #d9e0ec;
+      --soft: #eef2f8;
+      --accent: #234b91;
+      --accent-soft: #e6eefb;
+      --allow: #0f766e;
+      --allow-bg: #dff5f0;
+      --observe: #1d4ed8;
+      --observe-bg: #e5edff;
+      --fold: #a16207;
+      --fold-bg: #fff2c7;
+      --block: #b42318;
+      --block-bg: #ffe5e1;
+      --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
+      background:
+        linear-gradient(180deg, #f8faff 0, var(--bg) 260px);
+    }
+    button, input, select, textarea { font: inherit; }
+    [hidden] { display: none !important; }
+    code, pre, textarea { font-family: var(--mono); }
+    code { font-size: 0.94em; }
+    .page { width: min(1240px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 36px; }
+    .hero { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; padding: 6px 2px 18px; }
+    .eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.08; letter-spacing: -0.02em; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); }
+    .hero-note { max-width: 320px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.72); color: var(--muted); }
+    .notice { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #efd9a4; border-radius: 12px; background: #fff8e5; color: #68470b; }
+    .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 10px 28px rgba(31, 49, 84, 0.05); padding: 16px; margin-bottom: 16px; }
+    .panel-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 10px; }
+    .panel-head h2, .panel-head h3 { margin: 0; font-size: 16px; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .preset-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .preset-button {
+      border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink);
+      padding: 8px 14px; cursor: pointer; text-align: left;
+    }
+    .preset-button:hover { border-color: #9eafd3; background: #f8faff; }
+    .preset-button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .scenario-description { margin: 10px 0 0; color: var(--muted); }
+    .controls-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 26px; }
+    .control { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .control strong { color: var(--ink); }
+    .control select, .control input[type="number"] { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; color: var(--ink); }
+    .control input[type="range"] { width: 220px; accent-color: var(--accent); }
+    .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .editor textarea { width: 100%; min-height: 390px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fbfcff; color: var(--ink); line-height: 1.5; white-space: pre; tab-size: 2; }
+    .editor textarea:focus { outline: 3px solid rgba(35, 75, 145, 0.18); border-color: #8094bd; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 0 16px; }
+    .button { border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); padding: 9px 14px; cursor: pointer; }
+    .button:hover { border-color: #9eafd3; background: #f8faff; }
+    .button.primary { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
+    .button.primary:hover { background: #193b74; }
+    .last-run { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .facts { display: grid; gap: 6px; }
+    .fact { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: start; }
+    .fact-label { color: var(--muted); }
+    .fact-value { color: var(--ink); word-break: break-word; white-space: pre-wrap; }
+    .error-panel { border-color: #f0b1a8; background: #fff8f7; }
+    .validation-panel { border-color: #a7d8ca; background: #f4fffb; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat { border: 1px solid var(--line); border-radius: 10px; background: #fbfcff; padding: 10px 12px; }
+    .stat-label { display: block; color: var(--muted); font-size: 11px; }
+    .stat strong { display: block; margin-top: 2px; font-size: 22px; font-variant-numeric: tabular-nums; }
+    .section-label { margin: 16px 0 8px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+    .tree-match { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; background: #fbfcff; }
+    .tree-match-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px; font-size: 12px; line-height: 1.5; background: var(--soft); color: var(--muted); white-space: nowrap; }
+    .pill.category { background: var(--accent-soft); color: var(--accent); }
+    .pill.small { font-size: 11px; }
+    .array-line { margin: 6px 0 0; color: var(--muted); font-size: 12px; word-break: break-word; }
+    .decisions { display: grid; gap: 10px; }
+    .decision { border: 1px solid var(--line); border-left-width: 5px; border-radius: 12px; padding: 12px 14px; background: #fff; }
+    .decision.action-allow { border-left-color: var(--allow); }
+    .decision.action-observe { border-left-color: var(--observe); }
+    .decision.action-fold { border-left-color: var(--fold); }
+    .decision.action-block { border-left-color: var(--block); }
+    .decision-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; }
+    .decision-id { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+    .decision-id code { font-weight: 700; }
+    .decision-metrics { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .action-pill { font-weight: 700; }
+    .action-pill.action-allow { background: var(--allow-bg); color: var(--allow); }
+    .action-pill.action-observe { background: var(--observe-bg); color: var(--observe); }
+    .action-pill.action-fold { background: var(--fold-bg); color: var(--fold); }
+    .action-pill.action-block { background: var(--block-bg); color: var(--block); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .reasons { display: grid; gap: 7px; }
+    .reason { border: 1px solid var(--line); border-radius: 9px; background: #fbfcff; padding: 9px 10px; }
+    .reason-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .reason-head .rule { font-weight: 700; }
+    .reason-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .evidence-row { margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .evidence { display: block; margin-top: 2px; padding: 5px 7px; border-radius: 6px; background: #f0f3f9; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+    .highlight { margin-top: 6px; }
+    .highlight-text { padding: 6px 8px; border-radius: 7px; background: #fff; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+    .highlight-text mark { padding: 0 2px; border-radius: 3px; background: #ffe28a; color: #3d2b00; }
+    .empty-note { margin: 0; color: var(--muted); }
+    .meta-label { font-weight: 700; }
+    .footer { margin-top: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+    @media (max-width: 900px) {
+      .page { width: min(100% - 20px, 1240px); }
+      .workspace { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero { display: block; }
+      .hero-note { margin-top: 12px; max-width: none; }
+      .editor textarea { min-height: 270px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">MoonShield</p>
+        <h1>本地规则调试台</h1>
+        <p class="subtitle">离线运行 · 单页演示 · 不发起网络请求</p>
+      </div>
+      <div class="hero-note">规则、匹配、打分与决策都在本页完成；数据不会上传。</div>
+    </header>
+
+    <div class="notice" role="note">
+      默认仅观测（observe），信号仅供本地规则调试参考，不代表平台或内容定性。
+    </div>
+
+    <section class="panel" aria-label="预设场景">
+      <div class="panel-head">
+        <h2>预设场景</h2>
+        <span class="hint">一键切换</span>
+      </div>
+      <div id="presetButtons" class="preset-buttons"></div>
+      <p id="scenarioDescription" class="scenario-description"></p>
+    </section>
+
+    <section class="panel" aria-label="模式与阈值">
+      <div class="panel-head">
+        <h2>快捷控制</h2>
+        <span class="hint">修改后会同步回 Ruleset JSON 并重跑</span>
+      </div>
+      <div class="controls-grid">
+        <label class="control" for="modeSelect">
+          <strong>mode</strong>
+          <select id="modeSelect">
+            <option value="observe">observe</option>
+            <option value="active">active</option>
+          </select>
+        </label>
+        <label class="control" for="thresholdRange">
+          <strong>fold_threshold</strong>
+          <input id="thresholdRange" type="range" min="1" max="100" step="1">
+          <input id="thresholdNumber" type="number" min="1" max="100" step="1" aria-label="fold_threshold 数字输入">
+        </label>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="规则与输入">
+      <div class="panel editor">
+        <div class="panel-head">
+          <h2>Ruleset JSON</h2>
+          <span class="hint">validate / evaluate 的规则输入</span>
+        </div>
+        <textarea id="rulesetInput" spellcheck="false" autocomplete="off" aria-label="Ruleset JSON"></textarea>
+      </div>
+      <div class="panel editor">
+        <div class="panel-head">
+          <h2>Input JSON</h2>
+          <span class="hint">树与条目快照</span>
+        </div>
+        <textarea id="inputInput" spellcheck="false" autocomplete="off" aria-label="Input JSON"></textarea>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="validateBtn" class="button" type="button">校验规则集 <code>validate_ruleset</code></button>
+      <button id="evaluateBtn" class="button primary" type="button">执行评估 <code>evaluate</code></button>
+      <span id="lastRun" class="last-run" role="status" aria-live="polite">尚未运行</span>
+    </div>
+
+    <section id="errorPanel" class="panel error-panel" hidden aria-live="polite">
+      <div id="errorContent"></div>
+    </section>
+
+    <section id="validationPanel" class="panel validation-panel" hidden aria-live="polite">
+      <div id="validationContent"></div>
+    </section>
+
+    <section class="panel results" aria-label="结果">
+      <div class="panel-head">
+        <h2>结果</h2>
+        <span id="resultSummary" class="hint">—</span>
+      </div>
+      <div id="statsBox" class="stats"></div>
+      <div class="section-label">tree_matches</div>
+      <div id="treeMatchesBox"></div>
+      <div class="section-label">item_decisions</div>
+      <div id="decisionsBox" class="decisions"></div>
+    </section>
+
+    <footer class="footer">
+      MoonShield · 本地规则调试示例
+    </footer>
+  </div>
+
+  <noscript>此页面需要启用 JavaScript。</noscript>
+  <script src="./moonshield.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const api = window.MoonShield;
+      const ACTION_LABELS = {
+        allow: "allow · 放行",
+        observe: "observe · 观察",
+        fold: "fold · 折叠",
+        block: "block · 硬拦截",
+      };
+      const ACTION_NAMES = ["allow", "observe", "fold", "block"];
+      const TAG_INDEX = /^tags\[([0-9]+)\]$/;
+
+      const MIXED_SCENARIO = {
+  "ruleset": {
+    "schema_version": "1.0",
+    "mode": "active",
+    "fold_threshold": 50,
+    "whitelist": {
+      "selectors": [],
+      "authors": [],
+      "keywords": [
+        {
+          "rule_id": "wl_keep_saving",
+          "value": "省钱方法"
+        }
+      ]
+    },
+    "hard_block": {
+      "selectors": [],
+      "authors": [],
+      "keywords": []
+    },
+    "scoring_rules": [
+      {
+        "rule_id": "m4_template_phrases",
+        "kind": "keyword_group",
+        "fields": [
+          "title",
+          "caption"
+        ],
+        "weight": 25,
+        "cap": 50,
+        "patterns": [
+          "震惊",
+          "99%的人不知道",
+          "限时",
+          "点击领取",
+          "内幕",
+          "最后一天",
+          "全网疯传",
+          "不看后悔",
+          "免费领",
+          "速看"
+        ]
+      }
+    ]
+  },
+  "input": {
+    "schema_version": "1.0",
+    "platform": "web_dom",
+    "nodes": [
+      {
+        "id": 0,
+        "parent_id": -1,
+        "node_type": "FeedList",
+        "attrs": [
+          [
+            "class",
+            "feed"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 1,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 2,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 3,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 4,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 5,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 21,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 22,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 23,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 24,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      },
+      {
+        "id": 25,
+        "parent_id": 0,
+        "node_type": "Card",
+        "attrs": [
+          [
+            "class",
+            "sample-card"
+          ]
+        ],
+        "text": ""
+      }
+    ],
+    "items": [
+      {
+        "item_id": "pos_01",
+        "node_id": 1,
+        "title": "震惊！99%的人不知道的省钱方法",
+        "caption": "限时点击领取，最后一天别错过",
+        "author": "sample_author_01",
+        "tags": [
+          "推广",
+          "信息流"
+        ]
+      },
+      {
+        "item_id": "pos_02",
+        "node_id": 2,
+        "title": "全网疯传的内幕消息",
+        "caption": "速看，不看后悔",
+        "author": "sample_author_02",
+        "tags": [
+          "推广",
+          "信息流"
+        ]
+      },
+      {
+        "item_id": "pos_03",
+        "node_id": 3,
+        "title": "免费领会员，最后一天",
+        "caption": "点击领取限时福利",
+        "author": "sample_author_03",
+        "tags": [
+          "推广",
+          "信息流"
+        ]
+      },
+      {
+        "item_id": "pos_04",
+        "node_id": 4,
+        "title": "震惊！这个内幕很少有人知道",
+        "caption": "速看不看后悔",
+        "author": "sample_author_04",
+        "tags": [
+          "推广",
+          "信息流"
+        ]
+      },
+      {
+        "item_id": "pos_05",
+        "node_id": 5,
+        "title": "最后一天！速看这份清单",
+        "caption": "点击领取限时资料",
+        "author": "sample_author_05",
+        "tags": [
+          "推广",
+          "信息流"
+        ]
+      },
+      {
+        "item_id": "neg_01",
+        "node_id": 21,
+        "title": "高中数学导数压轴题：分类讨论与构造辅助函数",
+        "caption": "三种典型题型的完整推导过程",
+        "author": "sample_author_21",
+        "tags": [
+          "科普"
+        ]
+      },
+      {
+        "item_id": "neg_02",
+        "node_id": 22,
+        "title": "从零实现一个简易操作系统：内存管理与分页",
+        "caption": "用一千行代码讲清虚拟内存",
+        "author": "sample_author_22",
+        "tags": [
+          "科普"
+        ]
+      },
+      {
+        "item_id": "neg_03",
+        "node_id": 23,
+        "title": "合集｜十分钟看懂太阳系八大行星",
+        "caption": "按距离和体积排序的天文科普",
+        "author": "sample_author_23",
+        "tags": [
+          "科普"
+        ]
+      },
+      {
+        "item_id": "neg_04",
+        "node_id": 24,
+        "title": "歌词与旋律：主歌副歌的重复结构分析",
+        "caption": "以三段副歌为例的乐理笔记",
+        "author": "sample_author_24",
+        "tags": [
+          "科普"
+        ]
+      },
+      {
+        "item_id": "neg_05",
+        "node_id": 25,
+        "title": "Linux 网络排障实录：DNS 解析失败的排查路径",
+        "caption": "从日志到抓包逐步定位",
+        "author": "sample_author_25",
+        "tags": [
+          "科普"
+        ]
+      }
+    ]
+  }
+};
+
+      const SCENARIOS = [
+        {
+          id: "web",
+          title: "Web 信息流（黄金样例）",
+          description: "含 Emoji 代理对、同一规则内的 cap 封顶，并加入一条白名单覆盖硬拦截的条目。",
+          ruleset: {
+            schema_version: "1.0",
+            mode: "observe",
+            fold_threshold: 60,
+            limits: {
+              max_input_bytes: 2097152,
+              max_nodes: 20000,
+              max_depth: 128,
+              max_items: 2000,
+              max_rules: 500,
+              max_patterns_per_rule: 100,
+              max_total_patterns: 2000,
+              max_steps: 2000000,
+              max_text_codepoints: 4096,
+              max_output_bytes: 1048576,
+            },
+            normalize_options: { strip_custom_chars: "" },
+            whitelist: {
+              authors: [{ rule_id: "wl_author_1", value: "trusted_creator" }],
+              keywords: [],
+              selectors: [],
+            },
+            hard_block: {
+              authors: [],
+              keywords: [],
+              selectors: [
+                {
+                  rule_id: "hb_promo_badge",
+                  selector: 'Card > Badge[role="promo"]',
+                  target_ancestor_type: "Card",
+                },
+              ],
+            },
+            scoring_rules: [
+              {
+                rule_id: "sc_template_phrase",
+                kind: "keyword_group",
+                fields: ["title", "caption"],
+                weight: 25,
+                cap: 50,
+                patterns: ["震惊", "99%的人不知道", "限时点击"],
+              },
+            ],
+          },
+          input: {
+            schema_version: "1.0",
+            platform: "web_dom",
+            nodes: [
+              { id: 0, parent_id: -1, node_type: "FeedList", attrs: [["class", "feed-wrap"]], text: "" },
+              { id: 1, parent_id: 0, node_type: "Card", attrs: [["data-ad", "true"]], text: "" },
+              { id: 2, parent_id: 1, node_type: "Badge", attrs: [["role", "promo"]], text: "推广" },
+              { id: 3, parent_id: 0, node_type: "Card", attrs: [["data-ad", "false"]], text: "" },
+            ],
+            items: [
+              {
+                item_id: "sample_001",
+                node_id: 1,
+                title: "震惊！99%的人不知道的秘密",
+                caption: "限时点击了解",
+                author: "demo_account_a",
+                tags: ["生活"],
+              },
+              {
+                item_id: "sample_002",
+                node_id: 3,
+                title: "🔥震惊！99%的人不知道",
+                caption: "",
+                author: "trusted_creator",
+                tags: ["科普"],
+              },
+              {
+                item_id: "sample_003",
+                node_id: 1,
+                title: "限时点击隐藏福利",
+                caption: "",
+                author: "trusted_creator",
+                tags: ["推广"],
+              },
+            ],
+          },
+        },
+        {
+          id: "android",
+          title: "Android View Tree（无条目）",
+          description: "无障碍节点树，items 为空；只做树匹配，用 target_ancestor_type 回落到匹配节点。",
+          ruleset: {
+            schema_version: "1.0",
+            mode: "observe",
+            fold_threshold: 60,
+            whitelist: { selectors: [], authors: [], keywords: [] },
+            hard_block: {
+              selectors: [
+                {
+                  rule_id: "ui_close_btn",
+                  selector: 'LinearLayout > TextView[clickable=true][label^="关闭"]',
+                  target_ancestor_type: null,
+                },
+              ],
+              authors: [],
+              keywords: [],
+            },
+            scoring_rules: [],
+          },
+          input: {
+            schema_version: "1.0",
+            platform: "android_view",
+            nodes: [
+              { id: 0, parent_id: -1, node_type: "FrameLayout", attrs: [["pkg", "demo.app"]], text: "" },
+              { id: 1, parent_id: 0, node_type: "LinearLayout", attrs: [["id", "overlay_card"]], text: "" },
+              { id: 2, parent_id: 1, node_type: "TextView", attrs: [["clickable", "true"], ["label", "关闭提示"]], text: "关闭提示" },
+            ],
+            items: [],
+          },
+        },
+        {
+          id: "mixed",
+          title: "多卡片混排（节选）",
+          description: "10 条节选卡片，包含 allow、fold、白名单与风险分 50 的条目；模式为 active。",
+          ruleset: MIXED_SCENARIO.ruleset,
+          input: MIXED_SCENARIO.input,
+        },
+      ];
+
+      const dom = {
+        presetButtons: document.getElementById("presetButtons"),
+        scenarioDescription: document.getElementById("scenarioDescription"),
+        rulesetInput: document.getElementById("rulesetInput"),
+        inputInput: document.getElementById("inputInput"),
+        modeSelect: document.getElementById("modeSelect"),
+        thresholdRange: document.getElementById("thresholdRange"),
+        thresholdNumber: document.getElementById("thresholdNumber"),
+        validateBtn: document.getElementById("validateBtn"),
+        evaluateBtn: document.getElementById("evaluateBtn"),
+        lastRun: document.getElementById("lastRun"),
+        errorPanel: document.getElementById("errorPanel"),
+        errorContent: document.getElementById("errorContent"),
+        validationPanel: document.getElementById("validationPanel"),
+        validationContent: document.getElementById("validationContent"),
+        statsBox: document.getElementById("statsBox"),
+        treeMatchesBox: document.getElementById("treeMatchesBox"),
+        decisionsBox: document.getElementById("decisionsBox"),
+        resultSummary: document.getElementById("resultSummary"),
+      };
+
+      let autoTimer = 0;
+      let controlTimer = 0;
+      let presetButtons = [];
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function clear(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function hide(node) {
+        node.setAttribute("hidden", "");
+      }
+
+      function show(node) {
+        node.removeAttribute("hidden");
+      }
+
+      function pretty(value) {
+        return JSON.stringify(value, null, 2);
+      }
+
+      function formatMs(ms) {
+        return ms.toFixed(2) + " ms";
+      }
+
+      function syntheticError(code, message) {
+        return { ok: false, schema_version: "1.0", error: { code: code, message: message, path: "" } };
+      }
+
+      function parseEngineText(text, source) {
+        try {
+          return JSON.parse(text);
+        } catch (error) {
+          return syntheticError("E_DEMO_RESPONSE", "无法解析 " + source + " 的返回值");
+        }
+      }
+
+      function timedValidate(text) {
+        const started = performance.now();
+        try {
+          const value = api.validate_ruleset(text);
+          return { ms: performance.now() - started, result: parseEngineText(value, "validate_ruleset") };
+        } catch (error) {
+          return {
+            ms: performance.now() - started,
+            result: syntheticError("E_DEMO_EXCEPTION", String(error && error.message ? error.message : error)),
+          };
+        }
+      }
+
+      function timedEvaluate(rulesetText, inputText) {
+        const started = performance.now();
+        try {
+          const value = api.evaluate(rulesetText, inputText);
+          return { ms: performance.now() - started, result: parseEngineText(value, "evaluate") };
+        } catch (error) {
+          return {
+            ms: performance.now() - started,
+            result: syntheticError("E_DEMO_EXCEPTION", String(error && error.message ? error.message : error)),
+          };
+        }
+      }
+
+      function fact(label, value) {
+        const row = el("div", "fact");
+        row.appendChild(el("span", "fact-label", label));
+        row.appendChild(el("code", "fact-value", value));
+        return row;
+      }
+
+      function showError(error) {
+        const detail = error || {};
+        clear(dom.errorContent);
+        const head = el("div", "panel-head");
+        head.appendChild(el("h2", null, "执行失败"));
+        const facts = el("div", "facts");
+        facts.appendChild(fact("error.code", detail.code || "E_UNKNOWN"));
+        facts.appendChild(fact("error.path", detail.path || "(空)"));
+        facts.appendChild(fact("error.message", detail.message || "(空)"));
+        if (detail.line !== undefined && detail.line !== null) {
+          facts.appendChild(fact("line", detail.line));
+        }
+        if (detail.col !== undefined && detail.col !== null) {
+          facts.appendChild(fact("col", detail.col));
+        }
+        dom.errorContent.appendChild(head);
+        dom.errorContent.appendChild(facts);
+        show(dom.errorPanel);
+        hide(dom.validationPanel);
+        clear(dom.statsBox);
+        clear(dom.treeMatchesBox);
+        clear(dom.decisionsBox);
+        dom.resultSummary.textContent = "—";
+      }
+
+      function hideError() {
+        hide(dom.errorPanel);
+      }
+
+      function setThresholdPair(value) {
+        const number = Number(value);
+        if (!Number.isFinite(number)) return;
+        const clamped = Math.max(1, Math.min(100, Math.round(number)));
+        dom.thresholdRange.value = String(clamped);
+        dom.thresholdNumber.value = String(clamped);
+      }
+
+      function setTopControls(mode, threshold) {
+        if (mode === "observe" || mode === "active") dom.modeSelect.value = mode;
+        if (Number.isInteger(threshold)) setThresholdPair(threshold);
+      }
+
+      function softSyncTopControls() {
+        try {
+          const object = JSON.parse(dom.rulesetInput.value);
+          if (object && typeof object === "object" && !Array.isArray(object)) {
+            if (object.mode === "observe" || object.mode === "active") {
+              dom.modeSelect.value = object.mode;
+            }
+            const threshold = Number(object.fold_threshold);
+            if (Number.isInteger(threshold)) setThresholdPair(threshold);
+          }
+        } catch (error) {
+          // The text may be mid-edit; the error panel handles invalid JSON.
+        }
+      }
+
+      function renderValidation(summary, ms) {
+        clear(dom.validationContent);
+        const head = el("div", "panel-head");
+        head.appendChild(el("h2", null, "validate_ruleset 通过"));
+        head.appendChild(el("span", "hint", "耗时 " + formatMs(ms)));
+        const facts = el("div", "facts");
+        facts.appendChild(fact("schema_version", summary.schema_version));
+        facts.appendChild(fact("mode", summary.mode));
+        facts.appendChild(fact("fold_threshold", summary.fold_threshold));
+        facts.appendChild(fact("rule_count", summary.rule_count));
+        facts.appendChild(fact("pattern_count", summary.pattern_count));
+        dom.validationContent.appendChild(head);
+        dom.validationContent.appendChild(facts);
+        show(dom.validationPanel);
+        hideError();
+        setTopControls(summary.mode, summary.fold_threshold);
+      }
+
+      function runValidation() {
+        const checked = timedValidate(dom.rulesetInput.value);
+        dom.lastRun.textContent = "validate_ruleset · " + formatMs(checked.ms);
+        if (!checked.result.ok) {
+          showError(checked.result.error);
+          return;
+        }
+        renderValidation(checked.result, checked.ms);
+      }
+
+      function formatSpan(span) {
+        if (Array.isArray(span) && span.length === 2) {
+          return "[" + span[0] + ", " + span[1] + ")";
+        }
+        return "null";
+      }
+
+      function renderStats(stats) {
+        clear(dom.statsBox);
+        const labels = ["nodes_visited", "selector_steps", "scoring_steps", "truncated_fields"];
+        for (const label of labels) {
+          const card = el("div", "stat");
+          card.appendChild(el("span", "stat-label", label));
+          card.appendChild(el("strong", null, stats && stats[label] !== undefined ? stats[label] : "—"));
+          dom.statsBox.appendChild(card);
+        }
+      }
+
+      function renderTreeMatches(treeMatches) {
+        clear(dom.treeMatchesBox);
+        if (!Array.isArray(treeMatches) || treeMatches.length === 0) {
+          dom.treeMatchesBox.appendChild(el("p", "empty-note", "无 tree_matches。"));
+          return;
+        }
+        for (const match of treeMatches) {
+          const box = el("div", "tree-match");
+          const head = el("div", "tree-match-head");
+          head.appendChild(el("code", null, match.rule_id || ""));
+          head.appendChild(el("span", "pill category", String(match.category || "")));
+          box.appendChild(head);
+          box.appendChild(
+            el("div", "array-line", "matched_node_ids: " + JSON.stringify(match.matched_node_ids || [])),
+          );
+          box.appendChild(
+            el("div", "array-line", "target_node_ids: " + JSON.stringify(match.target_node_ids || [])),
+          );
+          dom.treeMatchesBox.appendChild(box);
+        }
+      }
+
+      function buildInputLookup(inputObject) {
+        const itemsById = new Map();
+        const nodesById = new Map();
+        const safeInput = inputObject && typeof inputObject === "object" ? inputObject : {};
+        const items = Array.isArray(safeInput.items) ? safeInput.items : [];
+        const nodes = Array.isArray(safeInput.nodes) ? safeInput.nodes : [];
+        for (const item of items) {
+          if (item && item.item_id !== undefined) itemsById.set(item.item_id, item);
+        }
+        for (const node of nodes) {
+          if (node && node.id !== undefined) nodesById.set(node.id, node);
+        }
+        return { itemsById: itemsById, nodesById: nodesById };
+      }
+
+      function resolveFieldText(lookup, decision, field) {
+        if (!field) return null;
+        const item = lookup.itemsById.get(decision.item_id);
+        if (!item) return null;
+        let value = null;
+        if (field === "title" || field === "caption" || field === "author") {
+          value = item[field];
+        } else if (field === "node_text") {
+          const node = lookup.nodesById.get(item.node_id);
+          value = node ? node.text : null;
+        } else {
+          const match = TAG_INDEX.exec(field);
+          if (match && Array.isArray(item.tags)) {
+            value = item.tags[Number(match[1])];
+          }
+        }
+        return typeof value === "string" ? value : null;
+      }
+
+      function appendHighlighted(container, text, l, r) {
+        const codePoints = Array.from(text);
+        const start = Math.max(0, Math.min(codePoints.length, Number.isInteger(l) ? l : 0));
+        const end = Math.max(start, Math.min(codePoints.length, Number.isInteger(r) ? r : start));
+        container.appendChild(document.createTextNode(codePoints.slice(0, start).join("")));
+        const mark = document.createElement("mark");
+        mark.textContent = codePoints.slice(start, end).join("");
+        container.appendChild(mark);
+        container.appendChild(document.createTextNode(codePoints.slice(end).join("")));
+      }
+
+      function renderReason(lookup, decision, reason) {
+        const box = el("div", "reason");
+        const head = el("div", "reason-head");
+        head.appendChild(el("code", "rule", reason.rule_id || ""));
+        head.appendChild(el("span", "pill", String(reason.category || "")));
+        box.appendChild(head);
+
+        const meta = el("div", "reason-meta");
+        meta.appendChild(el("span", null, "delta " + String(reason.delta)));
+        meta.appendChild(el("span", null, "capped " + String(reason.capped)));
+        meta.appendChild(el("span", null, "field " + (reason.field === null ? "(null)" : String(reason.field))));
+        meta.appendChild(el("span", null, "orig_span " + formatSpan(reason.orig_span)));
+        box.appendChild(meta);
+
+        const evidenceRow = el("div", "evidence-row");
+        evidenceRow.appendChild(el("span", "meta-label", "evidence"));
+        evidenceRow.appendChild(el("code", "evidence", String(reason.evidence === undefined ? "" : reason.evidence)));
+        box.appendChild(evidenceRow);
+
+        if (reason.field && Array.isArray(reason.orig_span) && reason.orig_span.length === 2) {
+          const fieldText = resolveFieldText(lookup, decision, reason.field);
+          if (fieldText !== null) {
+            const highlight = el("div", "highlight");
+            highlight.appendChild(
+              el(
+                "div",
+                "meta-label",
+                "命中上下文 · " + reason.field + " · orig_span " + formatSpan(reason.orig_span),
+              ),
+            );
+            const highlightText = el("div", "highlight-text");
+            appendHighlighted(highlightText, fieldText, reason.orig_span[0], reason.orig_span[1]);
+            highlight.appendChild(highlightText);
+            box.appendChild(highlight);
+          }
+        }
+        return box;
+      }
+
+      function renderDecisions(decisions, inputObject) {
+        clear(dom.decisionsBox);
+        const lookup = buildInputLookup(inputObject);
+        if (!Array.isArray(decisions) || decisions.length === 0) {
+          dom.decisionsBox.appendChild(el("p", "empty-note", "没有 item_decisions（例如 items: []）。"));
+          return;
+        }
+        for (const decision of decisions) {
+          const action = ACTION_NAMES.includes(decision.action) ? decision.action : "unknown";
+          const card = el("article", "decision action-" + action);
+          const head = el("div", "decision-head");
+          const idBox = el("div", "decision-id");
+          idBox.appendChild(el("code", null, decision.item_id || ""));
+          idBox.appendChild(el("span", "pill small", "node #" + String(decision.node_id)));
+          const metrics = el("div", "decision-metrics");
+          metrics.appendChild(
+            el("span", "pill action-pill action-" + action, ACTION_LABELS[action] || String(decision.action)),
+          );
+          metrics.appendChild(el("span", "pill small", "risk_score " + String(decision.risk_score)));
+          head.appendChild(idBox);
+          head.appendChild(metrics);
+          card.appendChild(head);
+
+          const chips = el("div", "chips");
+          chips.appendChild(el("span", "pill small", "whitelist_matched " + String(decision.whitelist_matched)));
+          chips.appendChild(el("span", "pill small", "hard_block_matched " + String(decision.hard_block_matched)));
+          chips.appendChild(el("span", "pill small", "truncated " + String(decision.truncated)));
+          card.appendChild(chips);
+
+          const reasonsBox = el("div", "reasons");
+          if (!Array.isArray(decision.reasons) || decision.reasons.length === 0) {
+            reasonsBox.appendChild(el("p", "empty-note", "无 reasons。"));
+          } else {
+            for (const reason of decision.reasons) {
+              reasonsBox.appendChild(renderReason(lookup, decision, reason));
+            }
+          }
+          card.appendChild(reasonsBox);
+          dom.decisionsBox.appendChild(card);
+        }
+      }
+
+      function actionCounts(decisions) {
+        const counts = { allow: 0, observe: 0, fold: 0, block: 0 };
+        if (!Array.isArray(decisions)) return counts;
+        for (const decision of decisions) {
+          if (Object.prototype.hasOwnProperty.call(counts, decision.action)) {
+            counts[decision.action] += 1;
+          }
+        }
+        return counts;
+      }
+
+      function renderEvaluation(result) {
+        renderStats(result.stats);
+        renderTreeMatches(result.tree_matches);
+        let inputObject = null;
+        try {
+          inputObject = JSON.parse(dom.inputInput.value);
+        } catch (error) {
+          inputObject = null;
+        }
+        renderDecisions(result.item_decisions, inputObject);
+        const counts = actionCounts(result.item_decisions);
+        const total = Array.isArray(result.item_decisions) ? result.item_decisions.length : 0;
+        dom.resultSummary.textContent =
+          "条目 " + total + " · allow " + counts.allow + " · observe " + counts.observe +
+          " · fold " + counts.fold + " · block " + counts.block;
+        dom.decisionsBox.setAttribute("data-count", String(total));
+      }
+
+      function runEvaluation() {
+        const checked = timedEvaluate(dom.rulesetInput.value, dom.inputInput.value);
+        dom.lastRun.textContent = "evaluate · " + formatMs(checked.ms);
+        if (!checked.result.ok) {
+          showError(checked.result.error);
+          return;
+        }
+        hideError();
+        renderEvaluation(checked.result);
+      }
+
+      function scheduleAuto() {
+        window.clearTimeout(autoTimer);
+        autoTimer = window.setTimeout(function () {
+          softSyncTopControls();
+          runEvaluation();
+        }, 320);
+      }
+
+      function applyControlChange() {
+        window.clearTimeout(controlTimer);
+        const checked = timedValidate(dom.rulesetInput.value);
+        if (!checked.result.ok) {
+          showError(checked.result.error);
+          softSyncTopControls();
+          return;
+        }
+        let object;
+        try {
+          object = JSON.parse(dom.rulesetInput.value);
+        } catch (error) {
+          showError(syntheticError("E_DEMO_CLIENT", String(error && error.message ? error.message : error)));
+          return;
+        }
+        object.mode = dom.modeSelect.value;
+        object.fold_threshold = Number(dom.thresholdNumber.value);
+        dom.rulesetInput.value = pretty(object);
+        hide(dom.validationPanel);
+        setTopControls(object.mode, object.fold_threshold);
+        runEvaluation();
+      }
+
+      function scheduleControlSync() {
+        window.clearTimeout(controlTimer);
+        controlTimer = window.setTimeout(applyControlChange, 80);
+      }
+
+      function selectScenario(index) {
+        const scenario = SCENARIOS[index];
+        if (!scenario) return;
+        window.clearTimeout(autoTimer);
+        window.clearTimeout(controlTimer);
+        for (let i = 0; i < presetButtons.length; i += 1) {
+          const active = i === index;
+          presetButtons[i].classList.toggle("active", active);
+          presetButtons[i].setAttribute("aria-pressed", String(active));
+        }
+        dom.scenarioDescription.textContent = scenario.description;
+        dom.rulesetInput.value = pretty(scenario.ruleset);
+        dom.inputInput.value = pretty(scenario.input);
+        setTopControls(scenario.ruleset.mode || "observe", scenario.ruleset.fold_threshold || 60);
+        hideError();
+        hide(dom.validationPanel);
+        dom.lastRun.textContent = "尚未运行";
+        clear(dom.statsBox);
+        clear(dom.treeMatchesBox);
+        clear(dom.decisionsBox);
+        dom.resultSummary.textContent = "—";
+        runEvaluation();
+      }
+
+      function buildPresetButtons() {
+        clear(dom.presetButtons);
+        presetButtons = [];
+        for (let i = 0; i < SCENARIOS.length; i += 1) {
+          const button = el("button", "preset-button", SCENARIOS[i].title);
+          button.type = "button";
+          button.setAttribute("aria-pressed", "false");
+          button.addEventListener("click", function () {
+            selectScenario(i);
+          });
+          presetButtons.push(button);
+          dom.presetButtons.appendChild(button);
+        }
+      }
+
+      function attachEvents() {
+        dom.validateBtn.addEventListener("click", function () {
+          window.clearTimeout(autoTimer);
+          runValidation();
+        });
+        dom.evaluateBtn.addEventListener("click", function () {
+          window.clearTimeout(autoTimer);
+          runEvaluation();
+        });
+        dom.rulesetInput.addEventListener("input", function () {
+          hide(dom.validationPanel);
+          scheduleAuto();
+        });
+        dom.inputInput.addEventListener("input", function () {
+          scheduleAuto();
+        });
+        dom.modeSelect.addEventListener("change", applyControlChange);
+        dom.thresholdRange.addEventListener("input", function () {
+          setThresholdPair(dom.thresholdRange.value);
+          scheduleControlSync();
+        });
+        dom.thresholdNumber.addEventListener("input", function () {
+          const value = Number(dom.thresholdNumber.value);
+          if (Number.isInteger(value) && value >= 1 && value <= 100) {
+            dom.thresholdRange.value = String(value);
+            scheduleControlSync();
+          }
+        });
+        dom.thresholdNumber.addEventListener("change", function () {
+          setThresholdPair(dom.thresholdNumber.value);
+          scheduleControlSync();
+        });
+      }
+
+      if (!api) {
+        clear(dom.errorContent);
+        const head = el("div", "panel-head");
+        head.appendChild(el("h2", null, "本地引擎未加载"));
+        dom.errorContent.appendChild(head);
+        dom.errorContent.appendChild(
+          el("p", null, "请确认 demo/moonshield.js 与 demo/index.html 在同一个目录中，然后刷新页面。"),
+        );
+        show(dom.errorPanel);
+        dom.lastRun.textContent = "未运行";
+        dom.validateBtn.disabled = true;
+        dom.evaluateBtn.disabled = true;
+        return;
+      }
+
+      buildPresetButtons();
+      attachEvents();
+      selectScenario(0);
+    })();
+  </script>
+</body>
+</html>
